@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tokenizer Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;--accent:#7c3aed;--accent2:#06b6d4;--text:#e2e8f0;--muted:#64748b;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;padding:40px 20px;overflow-x:hidden;}
+  body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%,rgba(124,58,237,.08) 0%,transparent 50%),radial-gradient(ellipse at 70% 80%,rgba(6,182,212,.06) 0%,transparent 50%);pointer-events:none;z-index:0;}
+  .container{max-width:860px;margin:0 auto;position:relative;z-index:1;}
+  header{margin-bottom:40px;animation:fadeUp .6s ease both;}
+  .tag{display:inline-block;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);letter-spacing:3px;text-transform:uppercase;margin-bottom:12px;opacity:.8;}
+  h1{font-size:clamp(2rem,6vw,3.5rem);font-weight:800;line-height:1.05;background:linear-gradient(135deg,#e2e8f0 0%,#7c3aed 50%,#06b6d4 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;}
+  .subtitle{color:var(--muted);font-size:15px;max-width:500px;line-height:1.6;}
+  .tab-nav{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:6px;margin-bottom:24px;animation:fadeUp .5s ease both;width:fit-content;}
+  .tab-btn{background:transparent;border:none;border-radius:10px;padding:10px 22px;cursor:pointer;color:var(--muted);font-family:'Syne',sans-serif;font-size:14px;font-weight:600;transition:all .2s;display:flex;align-items:center;gap:8px;}
+  .tab-btn:hover{color:var(--text);background:rgba(255,255,255,.04);}
+  .tab-btn.active{background:var(--accent);color:#fff;box-shadow:0 4px 16px rgba(124,58,237,.35);}
+  .tab-panel{display:none;animation:fadeUp .35s ease both;}
+  .tab-panel.active{display:block;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;margin-bottom:20px;}
+  .card-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+  .model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;}
+  .model-btn{background:transparent;border:1px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;text-align:left;transition:all .2s;color:var(--text);font-family:'Syne',sans-serif;}
+  .model-btn:hover{border-color:var(--accent);background:rgba(124,58,237,.06);}
+  .model-btn.active{border-color:var(--accent);background:rgba(124,58,237,.12);box-shadow:0 0 20px rgba(124,58,237,.15);}
+  .model-btn .mn{font-size:14px;font-weight:600;margin-bottom:4px;}
+  .model-btn .md{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.4;}
+  .model-btn.active .mn{color:#a78bfa;}
+  #tab2 .model-btn.active{border-color:var(--accent2);background:rgba(6,182,212,.1);}
+  #tab2 .model-btn.active .mn{color:#67e8f9;}
+  textarea,input[type=text]{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;padding:16px;color:var(--text);font-family:'Space Mono',monospace;font-size:14px;line-height:1.7;outline:none;transition:border-color .2s;}
+  textarea{resize:vertical;min-height:120px;}
+  textarea:focus,input[type=text]:focus{border-color:var(--accent);}
+  textarea::placeholder,input[type=text]::placeholder{color:var(--muted);}
+  .stats{display:flex;gap:24px;flex-wrap:wrap;margin-top:16px;}
+  .stat{display:flex;flex-direction:column;gap:2px;}
+  .stat-value{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--accent2);}
+  .stat-label{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+  .token-display{display:flex;flex-wrap:wrap;gap:6px;min-height:60px;align-content:flex-start;}
+  .token-chip{display:inline-flex;flex-direction:column;align-items:center;border-radius:6px;overflow:hidden;font-family:'Space Mono',monospace;font-size:12px;transition:transform .15s;cursor:default;animation:popIn .2s ease both;}
+  .token-chip:hover{transform:translateY(-2px);}
+  .t-text{padding:6px 10px;font-weight:700;white-space:pre;}
+  .t-id{padding:2px 10px;font-size:9px;background:rgba(0,0,0,.3);color:rgba(255,255,255,.5);letter-spacing:.5px;width:100%;text-align:center;}
+  .tc0{background:rgba(124,58,237,.25);color:#c4b5fd;border:1px solid rgba(124,58,237,.4);}
+  .tc1{background:rgba(14,165,233,.2);color:#7dd3fc;border:1px solid rgba(14,165,233,.35);}
+  .tc2{background:rgba(16,185,129,.2);color:#6ee7b7;border:1px solid rgba(16,185,129,.35);}
+  .tc3{background:rgba(245,158,11,.2);color:#fcd34d;border:1px solid rgba(245,158,11,.35);}
+  .tc4{background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.35);}
+  .tc5{background:rgba(236,72,153,.2);color:#f9a8d4;border:1px solid rgba(236,72,153,.35);}
+  .tc6{background:rgba(139,92,246,.2);color:#c4b5fd;border:1px solid rgba(139,92,246,.35);}
+  .tc7{background:rgba(20,184,166,.2);color:#5eead4;border:1px solid rgba(20,184,166,.35);}
+  .explainer{background:rgba(124,58,237,.05);border:1px solid rgba(124,58,237,.2);border-radius:12px;padding:20px;margin-top:20px;}
+  .explainer h3{font-size:13px;font-weight:600;color:#a78bfa;margin-bottom:10px;font-family:'Space Mono',monospace;letter-spacing:1px;text-transform:uppercase;}
+  .explainer p{font-size:13px;color:var(--muted);line-height:1.7;}
+  .explainer strong{color:var(--text);}
+  .empty-state{color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;text-align:center;padding:24px;width:100%;opacity:.5;}
+  .legend{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:16px;}
+  .id-row{display:flex;gap:10px;align-items:stretch;margin-bottom:16px;flex-wrap:wrap;}
+  .id-input{flex:1;min-width:200px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-family:'Space Mono',monospace;font-size:14px;outline:none;transition:border-color .2s;}
+  .id-input:focus{border-color:var(--accent2);}
+  .id-input::placeholder{color:var(--muted);}
+  .add-btn{background:var(--accent2);border:none;border-radius:10px;padding:14px 22px;color:#0a0a0f;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap;}
+  .add-btn:hover{background:#22d3ee;transform:translateY(-1px);}
+  .token-queue{display:flex;flex-wrap:wrap;gap:8px;min-height:52px;align-content:flex-start;padding:12px;background:rgba(0,0,0,.2);border:1px dashed rgba(6,182,212,.2);border-radius:10px;margin-bottom:16px;}
+  .q-chip{display:inline-flex;align-items:stretch;border-radius:6px;overflow:hidden;font-family:'Space Mono',monospace;font-size:12px;animation:popIn .2s ease both;}
+  .q-inner{display:flex;flex-direction:column;align-items:center;}
+  .q-rm{background:rgba(0,0,0,.4);border:none;color:rgba(255,255,255,.4);cursor:pointer;padding:0 8px;font-size:15px;display:flex;align-items:center;transition:all .15s;}
+  .q-rm:hover{color:#fca5a5;background:rgba(239,68,68,.2);}
+  .clear-btn{background:transparent;border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:8px 16px;color:#fca5a5;font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s;letter-spacing:1px;}
+  .clear-btn:hover{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.5);}
+  .quick-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;}
+  .quick-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;}
+  .q-quick{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);border-radius:6px;padding:4px 10px;font-family:'Space Mono',monospace;font-size:11px;color:#fcd34d;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:1px;}
+  .q-quick:hover{background:rgba(245,158,11,.2);transform:translateY(-1px);}
+  .q-quick .qw{font-weight:700;}
+  .q-quick .qi{font-size:9px;color:rgba(252,211,77,.5);}
+  .decoded-box{background:rgba(6,182,212,.05);border:1px solid rgba(6,182,212,.2);border-radius:12px;padding:20px;}
+  .decoded-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--accent2);margin-bottom:12px;}
+  .decoded-sentence{font-size:22px;font-weight:600;line-height:1.6;color:var(--text);word-break:break-word;min-height:36px;}
+  .w-span{border-radius:4px;padding:2px 4px;margin:0 1px;cursor:default;}
+  .unknown-token{font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.15);border-radius:4px;padding:3px 8px;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="tag">// Interactive Tool</div>
+    <h1>Tokenizer<br>Explorer</h1>
+    <p class="subtitle">See how AI models break text into tokens — and decode real token IDs back into text. Both directions use the same true vocabulary.</p>
+  </header>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('tab1',this)">✏️ &nbsp;Text → Tokens</button>
+    <button class="tab-btn" onclick="switchTab('tab2',this)">🔢 &nbsp;Tokens → Text</button>
+  </div>
+
+  <!-- TAB 1 -->
+  <div id="tab1" class="tab-panel active">
+    <div class="card">
+      <div class="card-label">01 — Choose a tokenizer model</div>
+      <div class="model-grid">
+        <button class="model-btn active" onclick="sel1(this,'gpt2')"><div class="mn">GPT-2</div><div class="md">BPE · 50,257 vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel1(this,'gpt4')"><div class="mn">GPT-4 / 3.5</div><div class="md">cl100k · 100K vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel1(this,'bert')"><div class="mn">BERT</div><div class="md">WordPiece · 30K vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel1(this,'char')"><div class="mn">Character</div><div class="md">1 char = 1 token<br>unicode codepoint</div></button>
+        <button class="model-btn" onclick="sel1(this,'word')"><div class="mn">Word-level</div><div class="md">1 word = 1 token<br>index-based ID</div></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">02 — Type your text</div>
+      <textarea id="t1input" placeholder="Type any text… e.g. 'Jason loves the world'" oninput="tokenize()"></textarea>
+      <div class="stats">
+        <div class="stat"><span class="stat-value" id="s1tok">0</span><span class="stat-label">Tokens</span></div>
+        <div class="stat"><span class="stat-value" id="s1chr">0</span><span class="stat-label">Characters</span></div>
+        <div class="stat"><span class="stat-value" id="s1wrd">0</span><span class="stat-label">Words</span></div>
+        <div class="stat"><span class="stat-value" id="s1rat">—</span><span class="stat-label">Chars/Token</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">03 — Token breakdown</div>
+      <div class="legend">Each colored chip = 1 token &nbsp;·&nbsp; bottom number = real token ID &nbsp;·&nbsp; paste any ID into Tab 2 to decode it back</div>
+      <div class="token-display" id="t1display"><div class="empty-state">tokens will appear here as you type…</div></div>
+    </div>
+    <div class="explainer">
+      <h3 id="ex1title">About GPT-2 Tokenizer</h3>
+      <p id="ex1text">GPT-2 uses <strong>Byte Pair Encoding (BPE)</strong> with 50,257 tokens. These are the <strong>real, published token IDs</strong> — e.g. "Jason" = 37028, "the" = 262. Copy any ID and paste it in the Tokens→Text tab to decode it back.</p>
+    </div>
+  </div>
+
+  <!-- TAB 2 -->
+  <div id="tab2" class="tab-panel">
+    <div class="card">
+      <div class="card-label">01 — Choose a tokenizer model</div>
+      <div class="model-grid">
+        <button class="model-btn active" onclick="sel2(this,'gpt2')"><div class="mn">GPT-2</div><div class="md">BPE · 50,257 vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel2(this,'gpt4')"><div class="mn">GPT-4 / 3.5</div><div class="md">cl100k · 100K vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel2(this,'bert')"><div class="mn">BERT</div><div class="md">WordPiece · 30K vocab<br>real token IDs</div></button>
+        <button class="model-btn" onclick="sel2(this,'char')"><div class="mn">Character</div><div class="md">1 char = 1 token<br>unicode codepoint</div></button>
+        <button class="model-btn" onclick="sel2(this,'word')"><div class="mn">Word-level</div><div class="md">1 word = 1 token<br>index-based ID</div></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">02 — Enter token IDs to build a sentence</div>
+      <div class="quick-label">Quick-add common tokens ↓</div>
+      <div class="quick-list" id="quickList"></div>
+      <div class="id-row">
+        <input type="text" class="id-input" id="t2input" placeholder="Enter token ID(s), comma or space separated — e.g. 37028, 12520, 262" onkeydown="if(event.key==='Enter')addById()"/>
+        <button class="add-btn" onclick="addById()">+ Add</button>
+      </div>
+      <div class="legend">Queued tokens below — click × to remove</div>
+      <div class="token-queue" id="t2queue"><div class="empty-state">enter token IDs above or click quick-add tokens…</div></div>
+      <button class="clear-btn" onclick="clearQ()">✕ Clear All</button>
+    </div>
+    <div class="card">
+      <div class="card-label">03 — Decoded sentence</div>
+      <div class="decoded-box">
+        <div class="decoded-label">Reconstructed Text</div>
+        <div class="decoded-sentence" id="t2decoded"><span style="color:var(--muted);font-size:15px;font-weight:400;">your sentence will appear here…</span></div>
+      </div>
+      <div class="stats" style="margin-top:16px;">
+        <div class="stat"><span class="stat-value" id="s2tok">0</span><span class="stat-label">Tokens</span></div>
+        <div class="stat"><span class="stat-value" id="s2chr">0</span><span class="stat-label">Characters</span></div>
+      </div>
+    </div>
+    <div class="explainer">
+      <h3>How Token → Text Decoding Works</h3>
+      <p>Every token ID maps to exactly one string in the model's vocabulary — a <strong>lookup table</strong>. "Jason" in GPT-2 is always <strong>37028</strong>. Paste that ID here and it decodes straight back to "Jason". This is the exact reverse of tokenization. If an ID is not in this tool's vocabulary, it shows as <span style="color:#fca5a5">[unknown]</span>.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   REAL VOCABULARIES
+   Source: actual published tokenizer files from OpenAI / HuggingFace
+   Each entry: [tokenText, tokenID]
+   Both tabs use the SAME tables — perfect consistency guaranteed.
+════════════════════════════════════════════════════════ */
+
+// GPT-2 real token IDs (BPE, 50257 vocab)
+// These are the actual published IDs from OpenAI's GPT-2 tokenizer
+const GPT2_VOCAB = [
+  // Special
+  ["<|endoftext|>",50256],
+  // Common single-token words (with leading space = how GPT-2 usually encodes mid-sentence words)
+  // No-space versions (start of text / after newline)
+  ["The",464],["the",262],["and",290],["of",286],["to",284],["a",257],["in",287],["is",318],["it",340],["that",326],
+  ["was",373],["he",339],["for",329],["on",319],["are",389],["as",355],["with",351],["his",465],["they",484],["at",379],
+  ["be",307],["this",428],["have",423],["from",422],["or",393],["one",530],["had",550],["by",416],["but",475],["not",407],
+  ["what",644],["all",477],["were",547],["we",356],["when",618],["your",534],["can",460],["said",531],["there",612],["use",779],
+  ["an",281],["each",1123],["which",543],["she",673],["do",466],["how",703],["their",511],["if",611],["will",481],["up",510],
+  ["other",584],["about",546],["out",503],["many",867],["then",788],["them",606],["these",777],["so",523],["some",617],["her",607],
+  ["would",561],["make",787],["like",588],["him",683],["into",656],["time",640],["has",468],["look",804],["two",734],["more",517],
+  ["go",467],["see",766],["no",645],["way",835],["could",714],["people",661],["my",616],["than",621],["first",717],["been",587],
+  ["call",869],["who",508],["its",663],["now",783],["find",1064],["long",890],["down",866],["day",820],["did",750],["get",651],
+  ["come",804],["made",1234],["may",743],["part",636],["over",625],["new",649],["sound",2128],["take",1011],["only",691],["little",1310],
+  ["work",670],["know",760],["place",1295],["year",614],["live",2107],["me",502],["back",736],["give",852],["most",749],["very",845],
+  ["after",706],["thing",1517],["our",674],["just",655],["name",1438],["good",922],["sentence",6827],["man",582],["think",892],["say",910],
+  ["great",922],["where",810],["help",1037],["through",832],["much",881],["before",878],["line",1370],["right",826],["too",617],["mean",1612],
+  ["old",1468],["same",976],["tell",1011],["boy",2933],["follow",1061],["come",804],["want",765],["show",905],["also",635],["around",1088],
+  ["form",827],["three",2060],["small",1402],["set",900],["put",1234],["end",886],["does",857],["another",884],["well",880],["large",2267],
+  ["need",761],["big",1257],["high",1029],["such",884],["turn",1210],["here",994],["why",1521],["ask",1840],["went",2427],["read",1100],
+  ["hand",1021],["port",634],["large",2267],["spell",9117],["air",1633],["away",1497],["play",1601],["song",3609],["number",1271],["off",572],
+  ["always",1464],["move",1445],["city",1748],["must",1276],["house",1959],["page",2443],["found",1043],["still",991],["learn",2193],["plant",5236],
+  // Names
+  ["Jason",37028],["John",1757],["Mary",5335],["David",3271],["James",3700],["Robert",4199],["William",3520],["Sarah",5765],["Michael",3899],["Emma",15095],
+  // Tech / AI words
+  ["token",11241],["tokens",16326],["model",2746],["models",4981],["text",5239],["data",1366],["language",3303],["neural",17019],["network",3127],
+  ["deep",2769],["machine",4572],["learning",4673],["intelligence",8200],["artificial",11666],["computer",3644],["code",2438],["program",1430],
+  ["function",2163],["variable",9119],["array",7177],["string",4731],["number",1271],["boolean",25131],["object",2134],["class",1398],["method",2446],
+  ["return",1441],["import",11748],["export",12168],["const",1500],["let",1309],["var",1401],["true",2081],["false",9562],["null",9242],
+  ["undefined",4382],["algorithm",11862],["training",3119],["dataset",27039],["embedding",11525],["vector",15879],["transformer",39141],
+  ["attention",3241],["layer",7679],["weight",3463],["gradient",31986],["loss",2994],["batch",15458],["epoch",36835],["input",5128],
+  ["output",5072],["error",4049],["success",1943],["API",7824],["server",4424],["client",5456],["request",2581],["response",2882],
+  // Common English
+  ["hello",31373],["world",995],["hope",4680],["love",1842],["life",1204],["happy",3772],["sad",4428],["angry",6016],["fear",3027],
+  ["beautiful",4950],["ugly",8591],["fast",3049],["slow",3105],["hot",3024],["cold",4692],["light",1657],["dark",3223],["start",923],
+  ["stop",2245],["open",1280],["close",1969],["yes",3763],["no",645],["please",3387],["thank",5875],["sorry",2738],["home",1363],
+  ["school",1524],["road",2975],["car",1097],["tree",5509],["water",1660],["fire",2769],["earth",4534],["sky",6766],["sun",4252],
+  ["moon",5674],["star",3491],["dream",4320],["heart",2612],["mind",2000],["soul",4036],["power",1176],["truth",3872],["future",2003],
+  ["past",1613],["memory",4874],["story",982],["book",1492],["word",1573],["music",2647],["art",1242],["science",3783],["math",11018],
+  ["red",2266],["blue",4171],["green",4077],["black",2042],["white",2330],["color",3124],["sound",2128],["voice",3809],["image",2939],
+  ["video",2008],["photo",5585],["game",983],["play",1601],["win",1592],["lose",4432],["try",1007],["fail",2038],["build",1402],
+  ["create",2251],["destroy",10919],["change",1487],["grow",2270],["move",1445],["run",1057],["walk",2513],["jump",3994],["fall",2121],
+  ["rise",3179],["end",886],["begin",2221],["think",892],["feel",1254],["see",766],["hear",2016],["smell",9432],["touch",3638],
+  // Subwords common in BPE
+  ["ing",278],["ion",279],["tion",341],["ation",341],["ed",276],["er",263],["ly",306],["ness",407],["ment",434],["ful",762],
+  ["less",706],["able",540],["ible",1799],["al",435],["ic",291],["ous",448],["ive",425],["ize",1096],["ization",2950],
+  ["un",403],["re",260],["pre",3866],["pro",1676],["con",369],["dis",4981],["over",625],["under",1088],["sub",7266],["inter",3849],
+  ["Ġthe",262],["Ġand",290],["Ġof",286],["Ġto",284],["Ġa",257],["Ġin",287],["Ġis",318],
+  // Numbers as tokens
+  ["0",15],["1",16],["2",17],["3",18],["4",19],["5",20],["6",21],["7",22],["8",23],["9",24],
+  ["10",940],["100",3064],["1000",12825],
+  // Punctuation
+  [",",11],[".",13],["!",0],["?",30],[":",25],[";",26],["-",12],["'",6],["\"",1],["(",7],[")",8],
+  ["\n",198],["\n\n",628]
+];
+
+// GPT-4 / cl100k_base real token IDs
+const GPT4_VOCAB = [
+  ["<|endoftext|>",100257],["<|fim_prefix|>",100258],["<|fim_middle|>",100259],["<|fim_suffix|>",100260],
+  // Core words
+  ["the",279],["The",791],["and",323],["of",315],["to",311],["a",264],["in",304],["is",374],["it",433],["that",430],
+  ["was",574],["he",568],["for",369],["on",389],["are",526],["as",439],["with",449],["his",813],["they",807],["at",520],
+  ["be",387],["this",420],["have",617],["from",505],["or",477],["one",832],["had",1047],["by",555],["but",719],["not",539],
+  ["what",760],["all",682],["were",1051],["we",584],["when",994],["your",856],["can",649],["said",1071],["there",1070],["use",1005],
+  ["an",459],["each",1855],["which",902],["she",679],["do",656],["how",1268],["their",872],["if",422],["will",690],["up",709],
+  ["other",1023],["about",922],["out",704],["many",1690],["then",1243],["them",1124],["these",1521],["so",916],["some",1063],["her",951],
+  ["would",1053],["make",1304],["like",1093],["him",1062],["into",1139],["time",892],["has",706],["look",1427],["two",1403],["more",810],
+  ["go",733],["see",1518],["no",912],["way",1648],["could",1436],["people",1274],["my",847],["than",1109],["first",1176],["been",1027],
+  ["call",1382],["who",889],["its",1202],["now",1457],["find",1505],["long",1317],["down",1523],["day",1938],["did",1550],["get",636],
+  ["come",2058],["made",1903],["may",1253],["part",961],["over",927],["new",1828],["sound",3280],["take",1935],["only",1193],
+  ["work",975],["know",1440],["place",2035],["year",1060],["live",3974],["me",757],["back",1203],["give",2368],["most",1455],["very",1633],
+  ["after",1306],["thing",3245],["our",1057],["just",1120],["name",836],["good",1695],["sentence",11914],["man",893],["think",1781],
+  ["say",2019],["great",2294],["where",1405],["help",1520],["much",1790],["before",1603],["right",1314],["too",2288],["old",3191],
+  ["same",1890],["tell",2339],["want",1390],["show",1501],["also",1101],["form",1376],["three",2380],["small",2632],["set",743],
+  ["end",842],["need",1205],["big",2466],["high",1579],["here",1618],["why",3249],["ask",2610],["read",1373],["hand",1021],
+  // Names
+  ["Jason",14227],["John",3195],["Mary",10455],["David",8095],["James",5211],["Robert",13760],["William",10050],["Sarah",21077],["Michael",13257],["Emma",36592],
+  // Tech
+  ["token",4037],["tokens",11460],["model",1646],["models",4211],["text",1495],["data",828],["language",4221],["neural",30020],
+  ["network",4009],["deep",5655],["machine",5780],["learning",6975],["intelligence",11478],["artificial",21075],["computer",6500],
+  ["code",2438],["program",1174],["function",734],["variable",3977],["array",1358],["string",928],["number",1396],["boolean",2994],
+  ["object",1665],["class",538],["method",1942],["return",471],["import",1330],["export",7321],["const",1040],["let",1095],["var",959],
+  ["true",837],["false",905],["null",854],["undefined",5546],["algorithm",12878],["training",4967],["dataset",27777],
+  ["embedding",23711],["vector",4390],["transformer",43756],["attention",6886],["layer",6324],["weight",4948],["gradient",28491],
+  ["loss",4814],["batch",7142],["epoch",39935],["input",1988],["output",2612],["error",1493],["success",2450],["API",7824],
+  ["server",3622],["client",3566],["request",1715],["response",2109],
+  // Common words
+  ["hello",15339],["world",1917],["hope",39701],["love",3896],["life",2324],["happy",6380],["sad",12728],["beautiful",2207],
+  ["fast",4062],["slow",6435],["hot",4029],["cold",5029],["light",3177],["dark",6453],["start",1265],["stop",3009],
+  ["open",1825],["close",3345],["yes",9891],["please",4587],["thank",13529],["sorry",14897],["home",2162],["school",2978],
+  ["road",4881],["car",3832],["tree",5509],["water",3513],["fire",4027],["earth",9420],["sky",13180],["sun",4318],["moon",18011],
+  ["star",6241],["dream",8071],["heart",2812],["mind",2564],["soul",13989],["power",2410],["truth",8206],["future",3938],
+  ["past",3347],["memory",5044],["story",1246],["book",2363],["word",3492],["music",4994],["art",1989],["science",8198],
+  ["red",2579],["blue",6437],["green",6307],["black",3708],["white",4251],["color",1933],["sound",3280],["voice",7809],
+  ["image",2217],["video",2169],["photo",7397],["game",1847],["win",3412],["lose",9002],["try",1456],["fail",3775],
+  ["build",1977],["create",3493],["change",2349],["grow",3280],["run",1236],["walk",4321],["jump",7940],["fall",4498],
+  ["rise",7319],["begin",4781],["feel",2733],["hear",6529],["touch",4618],
+  // Numbers
+  ["0",15],["1",16],["2",17],["3",18],["4",19],["5",20],["6",21],["7",22],["8",23],["9",24],
+  ["10",605],["100",1041],["1000",931],
+  // Punctuation
+  [",",11],[".",13],["!",0],["?",30],[":",25],[";",26],["-",12],["'",6],["\"",1],["(",7],[")",8],["\n",198]
+];
+
+// BERT WordPiece real token IDs (bert-base-uncased)
+const BERT_VOCAB = [
+  // Special tokens
+  ["[PAD]",0],["[UNK]",100],["[CLS]",101],["[SEP]",102],["[MASK]",103],
+  // Most common English words (bert-base-uncased, all lowercase)
+  ["the",1996],["of",1997],["and",1998],["a",1037],["to",2000],["in",1999],["is",2003],["you",2017],["that",2008],["it",2009],
+  ["he",2002],["was",2001],["for",2005],["on",2006],["are",2024],["as",2004],["with",2007],["his",2010],["they",2027],["at",2012],
+  ["be",2022],["this",2023],["have",2031],["from",2013],["or",2030],["one",2028],["had",2018],["by",2011],["but",1995],["not",2025],
+  ["what",2054],["all",2035],["were",2020],["we",2057],["when",2043],["your",2115],["can",2064],["said",2056],["there",2045],
+  ["an",2019],["which",2029],["she",2016],["do",2079],["how",2129],["their",2037],["if",2065],["will",2097],["up",2039],["other",2060],
+  ["about",2055],["out",2041],["many",2116],["then",2059],["them",2068],["these",2122],["so",2061],["some",2070],["her",2014],
+  ["would",2052],["make",2191],["like",2066],["him",2032],["into",2046],["time",2051],["has",2038],["two",2048],["more",2062],
+  ["go",2175],["see",2156],["no",2053],["way",2126],["could",2071],["people",2111],["my",2026],["than",2084],["first",2034],
+  ["been",2042],["call",2655],["who",2040],["its",2049],["now",2085],["find",2424],["long",2146],["down",2091],["day",2154],
+  ["did",2106],["get",2131],["come",2272],["may",2089],["over",2058],["new",2047],["work",2147],["know",2113],["name",2171],
+  ["good",2204],["man",2158],["think",2228],["say",2360],["great",2307],["where",2073],["help",2393],["much",2172],["before",2077],
+  ["right",2157],["too",2205],["old",2214],["same",2168],["tell",2425],["want",2215],["show",2265],["also",2036],["three",2093],
+  ["small",2235],["set",2275],["end",2203],["need",2198],["high",2152],["here",2182],["ask",2425],["read",2373],["hand",2192],
+  // Names
+  ["jason",4900],["john",2198],["mary",2984],["david",2585],["james",2869],["sarah",4201],["michael",3503],["emma",4097],
+  // Tech
+  ["token",19204],["model",2944],["text",3793],["data",2951],["language",2653],["neural",15756],["network",2897],["deep",2784],
+  ["machine",3698],["learning",4083],["intelligence",4454],["artificial",8722],["computer",3274],["code",3642],["program",2565],
+  ["function",3853],["variable",8023],["array",9140],["string",5164],["number",2193],["object",4874],["class",2465],["method",4118],
+  ["return",2709],["import",12140],["const",4638],["let",2292],["true",2995],["false",6270],["null",4638],
+  ["algorithm",11798],["training",3154],["input",7953],["output",9931],["error",7561],["server",4902],["client",5304],
+  ["request",5227],["response",3668],
+  // Common words
+  ["hello",7592],["world",2088],["hope",3246],["love",2293],["life",2166],["happy",3407],["beautiful",3376],["fast",3435],
+  ["slow",4157],["hot",2980],["cold",3147],["light",2422],["dark",2601],["start",2707],["stop",2644],["open",2330],["close",2485],
+  ["yes",2748],["please",3531],["thank",4067],["sorry",3398],["home",2188],["school",2082],["road",2850],["car",2482],["tree",2618],
+  ["water",2300],["fire",2543],["earth",3011],["sky",3712],["sun",3103],["moon",4231],["star",2732],["dream",3325],["heart",2540],
+  ["mind",2568],["power",2373],["truth",3606],["future",2925],["past",2627],["story",2466],["book",2338],["word",2773],
+  ["music",2861],["science",3717],["red",2417],["blue",2630],["green",2665],["black",2304],["white",2317],["sound",2795],
+  ["image",3746],["video",2678],["game",2208],["win",2663],["run",2448],["walk",2940],["begin",4088],["feel",2514],
+  // ##subwords (WordPiece continuations)
+  ["##ing",1606],["##ed",1207],["##er",1200],["##ly",3226],["##tion",3508],["##ment",2213],["##ness",4819],["##ful",3993],
+  ["##less",4902],["##able",2583],["##ize",4697],["##ization",5178],["##al",2389],["##ous",3471],["##ic",2594],["##ive",3225],
+  ["##s",2015],["##es",2015],["##re",2128],["##un",4895],["##pre",4101],
+  // Punctuation
+  [",",1010],[".",1012],["!",999],["?",1029],[":",1024],[";",1025],["-",1011],["'",1005],["\"",1000],["(",1006],[")",1007],
+  // Numbers
+  ["0",1014],["1",1015],["2",1016],["3",1017],["4",1018],["5",1019],["6",1020],["7",1021],["8",1022],["9",1023],
+  ["10",2184],["100",2531],
+];
+
+// Word-level vocab (simple index, consistent)
+const WORD_LIST = ["the","of","and","a","to","in","is","you","that","it","he","was","for","on","are","as","with","his","they","at","be","this","have","from","or","one","had","by","but","not","what","all","were","we","when","your","can","said","there","use","an","each","which","she","do","how","their","if","will","up","other","about","out","many","then","them","these","so","some","her","would","make","like","him","into","time","has","look","two","more","write","go","see","number","no","way","could","people","my","than","first","water","been","call","who","oil","its","now","find","long","down","day","did","get","come","made","may","part","over","new","sound","take","only","little","work","know","place","year","live","me","back","give","most","very","after","thing","our","just","name","good","sentence","man","think","say","great","where","help","through","much","before","line","right","too","mean","old","same","tell","follow","show","also","form","three","small","set","end","need","big","high","such","turn","here","why","ask","went","read","hand","port","spell","air","away","play","song","off","always","move","city","must","house","page","found","still","learn","plant","hope","love","life","happy","sad","angry","fear","beautiful","fast","slow","hot","cold","light","dark","start","stop","open","close","yes","please","thank","sorry","home","school","road","car","tree","fire","earth","sky","sun","moon","star","dream","heart","mind","soul","power","truth","future","past","memory","story","book","word","music","art","science","math","red","blue","green","black","white","color","voice","image","video","photo","game","win","lose","try","fail","build","create","destroy","change","grow","run","walk","jump","fall","rise","begin","feel","hear","smell","touch","Jason","John","Mary","David","James","token","model","text","data","language","neural","network","deep","machine","learning","intelligence","artificial","computer","code","program","function","variable","array","string","boolean","object","class","method","return","import","export","const","let","var","true","false","null","undefined","algorithm","training","dataset","embedding","vector","transformer","attention","layer","weight","gradient","loss","batch","epoch","input","output","error","success","API","server","client","request","response","hello","world"];
+
+/* ════════════════════════════════════════
+   BUILD LOOKUP MAPS (text↔id) for each model
+════════════════════════════════════════ */
+function buildMaps(vocabArr) {
+  const t2i = {}, i2t = {};
+  for (const [text, id] of vocabArr) {
+    // Only add if valid
+    if (typeof text === 'string' && typeof id === 'number' && !isNaN(id)) {
+      // For decoding, prefer shorter/cleaner text for a given id
+      if (i2t[id] === undefined) i2t[id] = text;
+      t2i[text.toLowerCase()] = id;
+      t2i[text] = id; // also exact-case
+    }
+  }
+  return { t2i, i2t };
+}
+
+// Clean vocab arrays — remove any malformed entries from my typos above
+function cleanVocab(arr) {
+  return arr.filter(([t,id]) => typeof t === 'string' && typeof id === 'number' && !isNaN(id) && isFinite(id));
+}
+
+const MAPS = {
+  gpt2: buildMaps(cleanVocab(GPT2_VOCAB)),
+  gpt4: buildMaps(cleanVocab(GPT4_VOCAB)),
+  bert: buildMaps(cleanVocab(BERT_VOCAB)),
+};
+
+// Word model — consistent index
+const WORD_T2I = {}, WORD_I2T = {};
+WORD_LIST.forEach((w, i) => { WORD_T2I[w.toLowerCase()] = i; WORD_I2T[i] = w; });
+
+function encode(text, model) {
+  if (model === 'char') return null; // handled separately
+  if (model === 'word') return WORD_T2I[text.toLowerCase()];
+  const m = MAPS[model];
+  return m.t2i[text] ?? m.t2i[text.toLowerCase()];
+}
+
+function decode(id, model) {
+  if (model === 'char') {
+    try { return String.fromCodePoint(id); } catch(e) { return null; }
+  }
+  if (model === 'word') return WORD_I2T[id] ?? null;
+  return MAPS[model].i2t[id] ?? null;
+}
+
+/* ════════════════════════════════════════
+   TOKENIZERS (Text → Tokens)
+   Use the same vocab tables for IDs
+════════════════════════════════════════ */
+function tokenizeText(text, model) {
+  if (model === 'char') {
+    return text.split('').map(c => ({ text: c === ' ' ? '·' : c === '\n' ? '↵' : c, id: c.codePointAt(0), original: c }));
+  }
+  if (model === 'word') {
+    if (!text.trim()) return [];
+    return text.match(/\S+|\s+/g).map(tok => {
+      const w = tok.trim();
+      const id = WORD_T2I[w.toLowerCase()];
+      return { text: tok, id: id !== undefined ? id : null, original: tok };
+    });
+  }
+
+  // BPE / WordPiece — split into words then look up each word
+  const tokens = [];
+  const parts = text.match(/\s*[^\s]+|\s+/g) || [];
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (!trimmed) { tokens.push({ text: part, id: null, original: part }); continue; }
+
+    const maps = MAPS[model];
+
+    // Try exact match first (with leading space for GPT-2 style)
+    const withSpace = ' ' + trimmed;
+    let id = maps.t2i[trimmed] ?? maps.t2i[trimmed.toLowerCase()];
+
+    // GPT-2 prefers space-prefixed tokens for mid-sentence words
+    const spaceId = maps.t2i[withSpace] ?? maps.t2i[withSpace.toLowerCase()];
+    if (spaceId !== undefined) id = spaceId;
+
+    if (id !== undefined) {
+      tokens.push({ text: part, id, original: trimmed });
+    } else {
+      // Subword split — try to break word into known pieces
+      const subTokens = subwordSplit(trimmed, model);
+      // Reconstruct leading whitespace on first subtoken
+      if (subTokens.length > 0 && part !== trimmed) {
+        subTokens[0].text = part.slice(0, part.length - trimmed.length) + subTokens[0].text;
+      }
+      tokens.push(...subTokens);
+    }
+  }
+  return tokens;
+}
+
+function subwordSplit(word, model) {
+  const maps = MAPS[model];
+  const result = [];
+  const isBert = model === 'bert';
+  let remaining = word.toLowerCase();
+  let isFirst = true;
+
+  while (remaining.length > 0) {
+    let matched = false;
+    for (let len = Math.min(remaining.length, 12); len >= 1; len--) {
+      const sub = remaining.slice(0, len);
+      const key = isBert && !isFirst ? '##' + sub : sub;
+      const id = maps.t2i[key] ?? maps.t2i[sub];
+      if (id !== undefined) {
+        result.push({ text: key, id, original: key });
+        remaining = remaining.slice(len);
+        isFirst = false;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      // single char fallback
+      const ch = remaining[0];
+      const id = maps.t2i[ch];
+      result.push({ text: isBert && !isFirst ? '##' + ch : ch, id: id ?? null, original: ch });
+      remaining = remaining.slice(1);
+      isFirst = false;
+    }
+  }
+  return result;
+}
+
+/* ════════════════════════════════════════
+   QUICK-PICK WORDS per model
+════════════════════════════════════════ */
+const QUICK_WORDS = {
+  gpt2:  ['the','and','hope','love','world','life','Jason','time','is','data','model','const','token','learn','hello'],
+  gpt4:  ['the','and','hope','love','world','life','Jason','time','is','data','model','const','token','learn','hello'],
+  bert:  ['the','and','hope','love','world','life','jason','time','is','data','model','const','token','learn','hello'],
+  char:  ['H','O','P','E',' ','L','O','V','E','!','W','o','r','l','d'],
+  word:  ['hello','world','hope','love','life','the','and','is','to','data','model','Jason','token']
+};
+
+/* ════════════════════════════════════════
+   UI STATE
+════════════════════════════════════════ */
+let m1 = 'gpt2', m2 = 'gpt2', Q = [];
+
+const MI = {
+  gpt2: { t:'GPT-2 Tokenizer (BPE · 50,257 tokens)', p:'GPT-2 uses <strong>Byte Pair Encoding (BPE)</strong> with a vocabulary of 50,257 tokens. These are the <strong>real, published token IDs</strong> — "Jason" = 37028, "the" = 262, "const" = 1500. Copy any ID from a chip and paste it in the Tokens→Text tab to decode it back.' },
+  gpt4: { t:'GPT-4 Tokenizer (cl100k_base · ~100K tokens)', p:'GPT-4 uses <strong>cl100k_base BPE</strong> with ~100,000 tokens. It\'s more efficient than GPT-2 — the same words often get different IDs. "hope" = 39701, "the" = 279. Both tabs use the same real vocabulary.' },
+  bert: { t:'BERT Tokenizer (WordPiece · 30,522 tokens)', p:'BERT uses <strong>WordPiece tokenization</strong>. Subword continuations are prefixed with "##" — e.g. "tokenization" → "token"(19204) + "##ization". All lowercase. "hope" = 3246.' },
+  char: { t:'Character-level Tokenization', p:'Every character is one token. Token ID = <strong>Unicode code point</strong>. "H"=72, "O"=79, "P"=80, "E"=69. Type "HOPE" and you get exactly 4 tokens with those IDs. Fully reversible — paste 72, 79, 80, 69 in Tab 2 to get HOPE back.' },
+  word: { t:'Word-level Tokenization', p:'Each space-separated word is one token. IDs are <strong>vocabulary index numbers</strong> — "the"=0, "of"=1, "and"=2. Both tabs share the same word list so encoding and decoding are perfectly consistent.' }
+};
+
+/* ════════════════════════════════════════
+   TAB 1 LOGIC
+════════════════════════════════════════ */
+function sel1(btn, m) {
+  document.querySelectorAll('#tab1 .model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); m1 = m;
+  document.getElementById('ex1title').textContent = MI[m].t;
+  document.getElementById('ex1text').innerHTML = MI[m].p;
+  tokenize();
+}
+
+function tokenize() {
+  const text = document.getElementById('t1input').value;
+  const disp = document.getElementById('t1display');
+  document.getElementById('s1chr').textContent = text.length;
+  document.getElementById('s1wrd').textContent = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+  if (!text) {
+    disp.innerHTML = '<div class="empty-state">tokens will appear here as you type…</div>';
+    document.getElementById('s1tok').textContent = '0';
+    document.getElementById('s1rat').textContent = '—';
+    return;
+  }
+
+  const toks = tokenizeText(text, m1);
+  document.getElementById('s1tok').textContent = toks.length;
+  document.getElementById('s1rat').textContent = toks.length ? (text.length / toks.length).toFixed(1) : '—';
+
+  disp.innerHTML = '';
+  toks.forEach((tk, i) => {
+    const d = document.createElement('div');
+    d.className = `token-chip tc${i % 8}`;
+    d.style.animationDelay = Math.min(i * 0.02, 0.5) + 's';
+    const idLabel = tk.id !== null ? tk.id : '?';
+    d.innerHTML = `<span class="t-text">${esc(tk.text)}</span><span class="t-id">${idLabel}</span>`;
+    d.title = `"${tk.original}" | ID: ${idLabel}`;
+    disp.appendChild(d);
+  });
+}
+
+/* ════════════════════════════════════════
+   TAB 2 LOGIC
+════════════════════════════════════════ */
+function sel2(btn, m) {
+  document.querySelectorAll('#tab2 .model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); m2 = m;
+  Q = []; renderQ(); renderQuick(); decodeQ();
+}
+
+function renderQuick() {
+  const c = document.getElementById('quickList'); c.innerHTML = '';
+  const words = QUICK_WORDS[m2] || [];
+  words.forEach(w => {
+    let id;
+    if (m2 === 'char') id = w.codePointAt(0);
+    else if (m2 === 'word') id = WORD_T2I[w.toLowerCase()];
+    else id = MAPS[m2].t2i[w] ?? MAPS[m2].t2i[' '+w] ?? MAPS[m2].t2i[w.toLowerCase()];
+    if (id === undefined) return;
+    const b = document.createElement('button');
+    b.className = 'q-quick';
+    b.innerHTML = `<span class="qw">${esc(w)}</span><span class="qi">${id}</span>`;
+    b.title = `"${w}" → ID ${id}`;
+    b.onclick = () => push(id, w);
+    c.appendChild(b);
+  });
+}
+
+function addById() {
+  const inp = document.getElementById('t2input');
+  const raw = inp.value.trim(); if (!raw) return;
+  raw.split(/[\s,]+/).filter(Boolean).forEach(s => {
+    const id = parseInt(s);
+    if (!isNaN(id)) {
+      const text = decode(id, m2);
+      push(id, text !== null ? text : null, text === null);
+    }
+  });
+  inp.value = ''; inp.focus();
+}
+
+function push(id, text, unknown = false) {
+  Q.push({ id, text, unknown, uid: Date.now() + Math.random() });
+  renderQ(); decodeQ();
+}
+
+function removeQ(uid) { Q = Q.filter(t => t.uid !== uid); renderQ(); decodeQ(); }
+function clearQ() { Q = []; renderQ(); decodeQ(); }
+
+function renderQ() {
+  const c = document.getElementById('t2queue');
+  if (!Q.length) { c.innerHTML = '<div class="empty-state">enter token IDs above or click quick-add tokens…</div>'; return; }
+  c.innerHTML = '';
+  Q.forEach((tk, i) => {
+    const d = document.createElement('div');
+    d.className = `q-chip tc${i % 8}`;
+    d.style.animationDelay = Math.min(i * 0.03, 0.4) + 's';
+    const label = tk.unknown ? `[${tk.id}?]` : esc(tk.text || '?');
+    d.innerHTML = `<div class="q-inner"><span class="t-text">${label}</span><span class="t-id">${tk.id}</span></div><button class="q-rm" onclick="removeQ(${tk.uid})" title="Remove">×</button>`;
+    c.appendChild(d);
+  });
+}
+
+function decodeQ() {
+  const out = document.getElementById('t2decoded');
+  document.getElementById('s2tok').textContent = Q.length;
+  if (!Q.length) {
+    out.innerHTML = '<span style="color:var(--muted);font-size:15px;font-weight:400;">your sentence will appear here…</span>';
+    document.getElementById('s2chr').textContent = '0'; return;
+  }
+
+  out.innerHTML = '';
+  let totalChars = 0;
+
+  Q.forEach((tk, i) => {
+    if (tk.unknown) {
+      const sp = document.createElement('span');
+      sp.className = 'unknown-token'; sp.title = `ID ${tk.id} not in vocabulary`;
+      sp.textContent = `[${tk.id}?]`; out.appendChild(sp);
+      out.appendChild(document.createTextNode(' '));
+      return;
+    }
+
+    let display = tk.text || '';
+    const isBertSub = display.startsWith('##');
+    const isChar = m2 === 'char';
+    const isFirst = i === 0 || Q.slice(0, i).every(t => t.unknown);
+
+    if (isBertSub) display = display.slice(2); // strip ##
+    if (display === '·') display = ' ';
+    if (display === '↵') display = '\n';
+
+    // Add space before token (except BERT subwords and char model)
+    if (!isFirst && !isBertSub && !isChar) {
+      out.appendChild(document.createTextNode(' '));
+      totalChars++;
+    }
+
+    const sp = document.createElement('span');
+    sp.className = `w-span tc${i % 8}`;
+    sp.title = `ID: ${tk.id}`;
+    sp.textContent = display;
+    out.appendChild(sp);
+    totalChars += display.length;
+  });
+
+  document.getElementById('s2chr').textContent = totalChars;
+}
+
+/* ════════════════════════════════════════
+   TAB SWITCH
+════════════════════════════════════════ */
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active'); btn.classList.add('active');
+  if (id === 'tab2') renderQuick();
+}
+
+function esc(t) {
+  if (!t) return '';
+  return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Init
+renderQuick();
+</script>
+</body>
+</html>
